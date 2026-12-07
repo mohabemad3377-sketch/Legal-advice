@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated client profile and contact preferences for Counselor Maha Emad Ibrahim Legal Advisory.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Client display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Client email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional Egyptian mobile number."
+        },
+        "preferredArea": {
+          "type": "string",
+          "description": "Preferred legal practice area."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "ConsultationBooking": {
+      "title": "ConsultationBooking",
+      "description": "Paid legal consultation booking and payment confirmation record for Counselor Maha Emad Ibrahim.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the booking owner."
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Full name of the client."
+        },
+        "clientEmail": {
+          "type": "string",
+          "description": "Client email address."
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Egyptian contact phone number."
+        },
+        "packageId": {
+          "type": "string",
+          "description": "Identifier of the selected consultation package."
+        },
+        "packageTitle": {
+          "type": "string",
+          "description": "Arabic title of the selected consultation package."
+        },
+        "practiceArea": {
+          "type": "string",
+          "description": "Egyptian legal specialization area."
+        },
+        "format": {
+          "type": "string",
+          "enum": ["OFFICE", "VIDEO", "PHONE", "WRITTEN"],
+          "description": "Consultation delivery channel."
+        },
+        "preferredDate": {
+          "type": "string",
+          "description": "Preferred consultation date string."
+        },
+        "preferredSlot": {
+          "type": "string",
+          "description": "Preferred consultation time slot."
+        },
+        "caseSummary": {
+          "type": "string",
+          "description": "Brief summary of the legal matter."
+        },
+        "promoCode": {
+          "type": "string",
+          "description": "Optional marketing promo code applied."
+        },
+        "discountAmountEgp": {
+          "type": "integer",
+          "description": "Discount amount in Egyptian Pounds."
+        },
+        "finalPriceEgp": {
+          "type": "integer",
+          "description": "Net consultation price in Egyptian Pounds."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["INSTAPAY", "VODAFONE_CASH", "FAWRY", "CARD"],
+          "description": "Selected Egyptian payment method."
+        },
+        "paymentReference": {
+          "type": "string",
+          "description": "Optional payment transfer reference number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_PAYMENT", "UNDER_REVIEW", "CONFIRMED", "CANCELLED"],
+          "description": "Booking lifecycle status."
+        },
+        "clientNotes": {
+          "type": "string",
+          "description": "Optional follow-up notes from the client."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "clientName",
+        "clientPhone",
+        "packageId",
+        "packageTitle",
+        "practiceArea",
+        "format",
+        "preferredDate",
+        "preferredSlot",
+        "caseSummary",
+        "discountAmountEgp",
+        "finalPriceEgp",
+        "paymentMethod",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document isolated by UID."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ConsultationBooking" },
+      "description": "User-scoped paid legal consultation bookings and payment references."
+    }
+  }
+}

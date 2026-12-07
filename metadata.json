@@ -1,0 +1,8 @@
+{
+  "name": "مها عماد القانونية",
+  "description": "منصة الاستشارات القانونية والتسويق والباقات المدفوعة لمكتب مستشارة مها عماد إبراهيم في جمهورية مصر العربية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

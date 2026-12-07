@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">مها عماد القانونية</string>
+    <string name="counselor_full_title">مستشارة مها عماد إبراهيم</string>
+    <string name="counselor_subtitle">محاماة واستشارات قانونية متكاملة — جمهورية مصر العربية</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_packages">الباقات والحجز</string>
+    <string name="nav_ai">المستشار الذكي</string>
+    <string name="nav_library">المكتبة وحجوزاتي</string>
+    <string name="auth_google_button">تسجيل الدخول بحساب Google للمتابعة</string>
+    <string name="auth_disclaimer">بياناتك وقضاياك محمية بسرية تامة وفقاً لقواعد نقابة المحامين المصرية</string>
+    <string name="ai_disclaimer">تنبيه مهني: الإرشاد الذكي يوضح الإجراءات العامة وفق القانون المصري ولا يغني عن الاستشارة القانونية المدفوعة مع مستشارة مها عماد إبراهيم.</string>
+</resources>

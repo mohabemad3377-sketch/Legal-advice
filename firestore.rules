@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             (!('preferredArea' in data) || (data.preferredArea is string && data.preferredArea.size() <= 100));
+    }
+
+    function isValidConsultationBooking(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 100 &&
+             (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 150)) &&
+             data.clientPhone is string && data.clientPhone.size() >= 8 && data.clientPhone.size() <= 20 &&
+             data.packageId is string && data.packageId.size() >= 2 && data.packageId.size() <= 50 &&
+             data.packageTitle is string && data.packageTitle.size() >= 2 && data.packageTitle.size() <= 120 &&
+             data.practiceArea is string && data.practiceArea.size() >= 2 && data.practiceArea.size() <= 100 &&
+             data.format in ['OFFICE', 'VIDEO', 'PHONE', 'WRITTEN'] &&
+             data.preferredDate is string && data.preferredDate.size() >= 4 && data.preferredDate.size() <= 30 &&
+             data.preferredSlot is string && data.preferredSlot.size() >= 2 && data.preferredSlot.size() <= 40 &&
+             data.caseSummary is string && data.caseSummary.size() >= 10 && data.caseSummary.size() <= 1500 &&
+             (!('promoCode' in data) || (data.promoCode is string && data.promoCode.size() >= 2 && data.promoCode.size() <= 30)) &&
+             data.discountAmountEgp is int && data.discountAmountEgp >= 0 && data.discountAmountEgp <= 20000 &&
+             data.finalPriceEgp is int && data.finalPriceEgp >= 0 && data.finalPriceEgp <= 50000 &&
+             data.paymentMethod in ['INSTAPAY', 'VODAFONE_CASH', 'FAWRY', 'CARD'] &&
+             (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() >= 2 && data.paymentReference.size() <= 80)) &&
+             data.status in ['PENDING_PAYMENT', 'UNDER_REVIEW', 'CONFIRMED', 'CANCELLED'] &&
+             (!('clientNotes' in data) || (data.clientNotes is string && data.clientNotes.size() <= 500));
+    }
+
+    // --- User Profile Document ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'preferredArea', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'preferredArea', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Paid Consultation Bookings Subcollection ---
+      match /bookings/{bookingId} {
+        allow get: if isOwner(userId) && isValidId(bookingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'clientName', 'clientPhone', 'packageId',
+                           'packageTitle', 'practiceArea', 'format', 'preferredDate',
+                           'preferredSlot', 'caseSummary', 'discountAmountEgp',
+                           'finalPriceEgp', 'paymentMethod', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'clientName', 'clientEmail', 'clientPhone', 'packageId',
+                           'packageTitle', 'practiceArea', 'format', 'preferredDate',
+                           'preferredSlot', 'caseSummary', 'promoCode', 'discountAmountEgp',
+                           'finalPriceEgp', 'paymentMethod', 'paymentReference', 'status',
+                           'clientNotes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().status in ['PENDING_PAYMENT', 'UNDER_REVIEW'] &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidConsultationBooking(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidConsultationBooking(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         existing().status != 'CANCELLED' &&
+                         existing().status != 'CONFIRMED' &&
+                         (
+                           // Action 1: Submit or update payment transfer reference
+                           (incoming().status == 'UNDER_REVIEW' &&
+                            existing().status in ['PENDING_PAYMENT', 'UNDER_REVIEW'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['paymentReference', 'status', 'updatedAt'])) ||
+                           // Action 2: Update client follow-up notes
+                           (incoming().diff(existing()).affectedKeys().hasOnly(['clientNotes', 'updatedAt'])) ||
+                           // Action 3: Client cancels an active pending booking
+                           (incoming().status == 'CANCELLED' &&
+                            existing().status in ['PENDING_PAYMENT', 'UNDER_REVIEW'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(bookingId);
+      }
+    }
+  }
+}
