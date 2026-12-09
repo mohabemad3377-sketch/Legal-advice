@@ -1,36 +1,68 @@
 package com.example.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.data.preferences.AppThemeMode
 
-private val SovereignLuxuryColorScheme =
+private val SovereignDarkColorScheme =
     darkColorScheme(
         primary = ChampagneGold,
-        onPrimary = ObsidianDeep,
+        onPrimary = EmeraldAbyss,
         primaryContainer = ChampagneGoldContainer,
         onPrimaryContainer = ChampagneGoldLight,
         secondary = EmeraldMint,
-        onSecondary = ObsidianDeep,
+        onSecondary = EmeraldAbyss,
         secondaryContainer = EmeraldContainer,
         onSecondaryContainer = IvoryText,
         tertiary = ChampagneGoldLight,
-        onTertiary = ObsidianDeep,
-        background = ObsidianDeep,
+        onTertiary = EmeraldAbyss,
+        background = EmeraldAbyss,
         onBackground = IvoryText,
-        surface = ObsidianSurface,
+        surface = EmeraldRoyal,
         onSurface = IvoryText,
-        surfaceVariant = ObsidianElevated,
+        surfaceVariant = EmeraldElevated,
         onSurfaceVariant = PlatinumMuted,
-        outline = ObsidianCardBorder,
+        outline = EmeraldCardBorder,
         outlineVariant = ChampagneGoldMuted,
-        error = CrimsonAlert,
-        onError = ObsidianDeep,
-        errorContainer = CrimsonContainer,
+        error = CrimsonAlertDark,
+        onError = EmeraldAbyss,
+        errorContainer = CrimsonContainerDark,
         onErrorContainer = IvoryText,
+    )
+
+private val SovereignLightColorScheme =
+    lightColorScheme(
+        primary = BurnishedGoldPrimary,
+        onPrimary = Color.White,
+        primaryContainer = ChampagneMistContainer,
+        onPrimaryContainer = ChampagneDarkInk,
+        secondary = RoyalEmeraldSecondary,
+        onSecondary = Color.White,
+        secondaryContainer = MintWashContainer,
+        onSecondaryContainer = DeepMintText,
+        tertiary = BurnishedGoldDeep,
+        onTertiary = Color.White,
+        background = IvoryParchmentBg,
+        onBackground = DeepEmeraldInk,
+        surface = PurePorcelainSurface,
+        onSurface = DeepEmeraldInk,
+        surfaceVariant = IvorySilkElevated,
+        onSurfaceVariant = EmeraldSlateText,
+        outline = ParchmentBorder,
+        outlineVariant = BurnishedGoldMuted,
+        error = CrimsonAlertLight,
+        onError = Color.White,
+        errorContainer = CrimsonContainerLight,
+        onErrorContainer = CrimsonOnContainerLight,
     )
 
 private val LuxuryShapes =
@@ -41,12 +73,28 @@ private val LuxuryShapes =
         extraLarge = RoundedCornerShape(28.dp),
     )
 
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
 @Composable
-fun MahaLegalTheme(content: @Composable () -> Unit) {
-  MaterialTheme(
-      colorScheme = SovereignLuxuryColorScheme,
-      typography = AppTypography,
-      shapes = LuxuryShapes,
-      content = content,
-  )
+fun MahaLegalTheme(
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    content: @Composable () -> Unit,
+) {
+  val systemDark = isSystemInDarkTheme()
+  val isDark =
+      when (themeMode) {
+        AppThemeMode.SYSTEM -> systemDark
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+      }
+  val colorScheme = if (isDark) SovereignDarkColorScheme else SovereignLightColorScheme
+
+  CompositionLocalProvider(LocalIsDarkTheme provides isDark) {
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        shapes = LuxuryShapes,
+        content = content,
+    )
+  }
 }

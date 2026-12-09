@@ -6,7 +6,12 @@
     <string name="nav_packages">الباقات والحجز</string>
     <string name="nav_ai">المستشار الذكي</string>
     <string name="nav_library">المكتبة وحجوزاتي</string>
-    <string name="auth_google_button">تسجيل الدخول بحساب Google للمتابعة</string>
-    <string name="auth_disclaimer">بياناتك وقضاياك محمية بسرية تامة وفقاً لقواعد نقابة المحامين المصرية</string>
+    <string name="nav_account">حسابي</string>
+    <string name="auth_google_button">المتابعة السريعة بحساب Google</string>
+    <string name="auth_disclaimer">بياناتك وقضاياك محمية بتشفير كامل وسرية تامة وفقاً لقواعد نقابة المحامين وقانون حماية البيانات المصري</string>
     <string name="ai_disclaimer">تنبيه مهني: الإرشاد الذكي يوضح الإجراءات العامة وفق القانون المصري ولا يغني عن الاستشارة القانونية المدفوعة مع مستشارة مها عماد إبراهيم.</string>
+    <string name="developer_panel_title">لوحة تحكم المطورين • Developer Panel</string>
+    <string name="member_onboarding_title">طلب انضمام وتوثيق الهوية الوطنية</string>
+    <string name="brand_attribution_name">AboYoussefJokerEgypt 7.7</string>
+    <string name="brand_copyright_seal">موثّق إلكترونياً ومحمي بحقوق النشر والتوزيع والوقت الفعلي — AboYoussefJokerEgypt 7.7</string>
 </resources>

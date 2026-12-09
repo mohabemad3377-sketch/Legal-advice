@@ -28,9 +28,12 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -68,19 +71,28 @@ import com.example.data.model.LegalArticle
 import com.example.data.model.LegalContentCatalog
 import com.example.data.model.PaymentMethod
 import com.example.data.model.UiState
+import com.example.print.LegalPrintHelper
+import com.example.print.PrintableLegalDocument
+import com.example.ui.components.AboYoussefCopyrightCard
 import com.example.ui.components.GoldGlassCard
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.SectionTitleRow
+import com.example.ui.components.SignaturePreviewBox
 import com.example.ui.components.StatusPill
-import com.example.viewmodel.ConsultationsViewModel
 
 @Composable
 fun LibraryAndBookingsScreen(
+    isSignedIn: Boolean,
     showBookingsInitially: Boolean,
-    bookingsState: UiState<List<ConsultationBooking>>,
-    viewModel: ConsultationsViewModel,
+    bookingsState: UiState<List<ConsultationBooking>>?,
+    onSubmitPaymentReference: (bookingId: String, ref: String) -> Unit,
+    onUpdateClientNotes: (bookingId: String, notes: String) -> Unit,
+    onCancelBooking: (bookingId: String) -> Unit,
+    onDeleteBooking: (bookingId: String) -> Unit,
     onBookFromArticle: (packageId: String, areaTitle: String, summaryHint: String) -> Unit,
     onGoToPackages: () -> Unit,
+    onRequireAccount: (String) -> Unit,
+    onOpenPrintPreview: (PrintableLegalDocument) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
   var showingBookings by remember(showBookingsInitially) { mutableStateOf(showBookingsInitially) }
@@ -103,8 +115,7 @@ fun LibraryAndBookingsScreen(
         }
       }
 
-  val bookingsCount =
-      (bookingsState as? UiState.Success)?.data?.size ?: 0
+  val bookingsCount = (bookingsState as? UiState.Success)?.data?.size ?: 0
 
   Box(
       modifier = modifier.fillMaxSize(),
@@ -154,7 +165,7 @@ fun LibraryAndBookingsScreen(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text("حجوزاتي ($bookingsCount)")
+            Text(if (isSignedIn) "حجوزاتي ($bookingsCount)" else "حجوزاتي")
           }
         }
       }
@@ -207,7 +218,47 @@ fun LibraryAndBookingsScreen(
             )
           }
 
+          item { AboYoussefCopyrightCard() }
+
           item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+      } else if (!isSignedIn || bookingsState == null) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+          GoldGlassCard(highlighted = true, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(
+                  imageVector = Icons.Filled.Lock,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(24.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                  text = "سجل الحجوزات والمستندات الموثقة",
+                  style = MaterialTheme.typography.titleLarge,
+                  color = MaterialTheme.colorScheme.onSurface,
+              )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text =
+                    "لعرض حجوزاتك السابقة وإيصالات السداد وتوقيعاتك الإلكترونية المختومة بالوقت الفعلي، يرجى تسجيل الدخول بحساب Google عبر صفحة حسابي.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            GoldPrimaryButton(
+                text = "الدخول لعرض حجوزاتي",
+                onClick = {
+                  onRequireAccount("سجّل الدخول بحساب Google لعرض سجل حجوزاتك ومستنداتك الموقّعة.")
+                },
+                icon = Icons.Filled.VerifiedUser,
+                testTagName = "bookings_require_account_button",
+            )
+          }
         }
       } else {
         when (bookingsState) {
@@ -245,7 +296,7 @@ fun LibraryAndBookingsScreen(
               ) {
                 GoldGlassCard(modifier = Modifier.fillMaxWidth()) {
                   Image(
-                      painter = painterResource(id = R.drawable.img_legal_seal_1796680560623),
+                      painter = painterResource(id = R.drawable.img_legal_seal_emerald_1796857343409),
                       contentDescription = null,
                       modifier =
                           Modifier.fillMaxWidth()
@@ -262,7 +313,7 @@ fun LibraryAndBookingsScreen(
                   Spacer(modifier = Modifier.height(6.dp))
                   Text(
                       text =
-                          "احجز أول استشارة قانونية لك مع مستشارة مها عماد إبراهيم وتابع حالة السداد والموعد هنا مباشرة.",
+                          "احجز أول استشارة قانونية لك مع مستشارة مها عماد إبراهيم وتابع حالة السداد والتوقيع الإلكتروني هنا مباشرة.",
                       style = MaterialTheme.typography.bodyMedium,
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
@@ -293,9 +344,13 @@ fun LibraryAndBookingsScreen(
                         notesDialogBooking = booking
                       },
                       onRequestCancel = { cancelDialogBooking = booking },
-                      onDelete = { viewModel.deleteBooking(booking.id) },
+                      onPrintPreview = {
+                        onOpenPrintPreview(LegalPrintHelper.fromBooking(booking))
+                      },
+                      onDelete = { onDeleteBooking(booking.id) },
                   )
                 }
+                item { AboYoussefCopyrightCard() }
                 item { Spacer(modifier = Modifier.height(16.dp)) }
               }
             }
@@ -329,7 +384,7 @@ fun LibraryAndBookingsScreen(
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.submitPaymentReference(booking.id, paymentRefInput)
+                onSubmitPaymentReference(booking.id, paymentRefInput)
                 paymentDialogBooking = null
               }
           ) {
@@ -360,7 +415,7 @@ fun LibraryAndBookingsScreen(
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.updateClientNotes(booking.id, notesInput)
+                onUpdateClientNotes(booking.id, notesInput)
                 notesDialogBooking = null
               }
           ) {
@@ -382,7 +437,7 @@ fun LibraryAndBookingsScreen(
         confirmButton = {
           TextButton(
               onClick = {
-                viewModel.cancelBooking(booking.id)
+                onCancelBooking(booking.id)
                 cancelDialogBooking = null
               }
           ) {
@@ -491,6 +546,7 @@ private fun BookingRecordCard(
     onAddPaymentRef: () -> Unit,
     onEditNotes: () -> Unit,
     onRequestCancel: () -> Unit,
+    onPrintPreview: () -> Unit,
     onDelete: () -> Unit,
 ) {
   val status = BookingStatus.fromRaw(booking.status)
@@ -558,8 +614,18 @@ private fun BookingRecordCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
+    if (booking.signatureVector.isNotBlank()) {
+      Spacer(modifier = Modifier.height(10.dp))
+      SignaturePreviewBox(
+          signerName = booking.signerName.ifBlank { booking.clientName },
+          signatureVector = booking.signatureVector,
+          documentHash = booking.documentHash,
+          signedAt = booking.signedAt ?: booking.createdAt,
+      )
+    }
+
     if (!booking.clientNotes.isNullOrBlank()) {
-      Spacer(modifier = Modifier.height(6.dp))
+      Spacer(modifier = Modifier.height(8.dp))
       Surface(
           shape = RoundedCornerShape(10.dp),
           color = MaterialTheme.colorScheme.surfaceVariant,
@@ -616,6 +682,30 @@ private fun BookingRecordCard(
           )
         }
       }
+    }
+
+    Spacer(modifier = Modifier.height(10.dp))
+    OutlinedButton(
+        onClick = onPrintPreview,
+        modifier =
+            Modifier.fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .testTag("booking_print_preview_${booking.id}"),
+        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+      Icon(
+          imageVector = Icons.Filled.Print,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.secondary,
+          modifier = Modifier.size(18.dp),
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(
+          text = "معاينة السند قبل الطباعة الملونة",
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.secondary,
+      )
     }
   }
 }

@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,19 +52,36 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.AiChatMessage
 import com.example.data.model.LegalContentCatalog
+import com.example.ui.components.AboYoussefCopyrightCard
 import com.example.ui.components.GoldGlassCard
 import com.example.ui.components.GoldPrimaryButton
+import com.example.ui.components.LuxuryIconBadge
 import com.example.viewmodel.LegalAiViewModel
 
 @Composable
 fun LegalAiScreen(
-    viewModel: LegalAiViewModel,
+    isSignedIn: Boolean,
+    isAccountVerified: Boolean,
+    viewModel: LegalAiViewModel?,
     onBookRecommendedPackage: (packageId: String, caseHint: String) -> Unit,
+    onRequireAccount: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-  val messages by viewModel.messages.collectAsStateWithLifecycle()
-  val isGenerating by viewModel.isGenerating.collectAsStateWithLifecycle()
-  val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
+  val readyForService = isSignedIn && isAccountVerified && viewModel != null
+
+  if (!readyForService) {
+    GuestLegalAiPreviewScreen(
+        isSignedIn = isSignedIn,
+        onRequireAccount = onRequireAccount,
+        modifier = modifier,
+    )
+    return
+  }
+
+  val activeViewModel = viewModel
+  val messages by activeViewModel.messages.collectAsStateWithLifecycle()
+  val isGenerating by activeViewModel.isGenerating.collectAsStateWithLifecycle()
+  val errorMessage by activeViewModel.errorMessage.collectAsStateWithLifecycle()
 
   var promptInput by remember { mutableStateOf("") }
   val listState = rememberLazyListState()
@@ -83,59 +102,8 @@ fun LegalAiScreen(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Surface(
-              shape = RoundedCornerShape(12.dp),
-              color = MaterialTheme.colorScheme.primaryContainer,
-              modifier = Modifier.size(40.dp),
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Icon(
-                  imageVector = Icons.Filled.AutoAwesome,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.primary,
-              )
-            }
-          }
-          Spacer(modifier = Modifier.width(10.dp))
-          Column {
-            Text(
-                text = "المستشار القانوني الذكي",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "تصنيف أولي للقضايا وفق قوانين جمهورية مصر العربية",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
-
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-          Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(
-                imageVector = Icons.Filled.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.ai_disclaimer),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-        }
+        AiHeaderRow()
+        AiDisclaimerCard()
 
         // Quick Egyptian Legal Prompts
         LazyRow(
@@ -145,7 +113,7 @@ fun LegalAiScreen(
             Surface(
                 onClick = {
                   if (!isGenerating) {
-                    viewModel.sendMessage(suggestion)
+                    activeViewModel.sendMessage(suggestion)
                   }
                 },
                 shape = RoundedCornerShape(50),
@@ -247,7 +215,7 @@ fun LegalAiScreen(
                     val text = promptInput.trim()
                     if (text.isNotEmpty()) {
                       promptInput = ""
-                      viewModel.sendMessage(text)
+                      activeViewModel.sendMessage(text)
                     }
                   },
                   enabled = promptInput.isNotBlank(),
@@ -268,6 +236,163 @@ fun LegalAiScreen(
           }
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun GuestLegalAiPreviewScreen(
+    isSignedIn: Boolean,
+    onRequireAccount: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+  Box(
+      modifier = modifier.fillMaxSize(),
+      contentAlignment = Alignment.TopCenter,
+  ) {
+    LazyColumn(
+        modifier = Modifier.widthIn(max = 840.dp).fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      item { AiHeaderRow() }
+      item { AiDisclaimerCard() }
+
+      item {
+        GoldGlassCard(highlighted = true, modifier = Modifier.fillMaxWidth()) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "معاينة خدمة المستشار الذكي",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+              text =
+                  "يقوم المستشار الذكي بتصنيف استفسارك وفق القانون المصري وترشيح الباقة الأنسب لك قبل الحجز. لحماية خصوصية استشاراتك، يرجى تسجيل الدخول وتوثيق حسابك أولاً.",
+              style = MaterialTheme.typography.bodyLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Spacer(modifier = Modifier.height(14.dp))
+          GoldPrimaryButton(
+              text =
+                  if (!isSignedIn) {
+                    "الدخول وتفعيل المستشار الذكي"
+                  } else {
+                    "استكمال التوثيق لتشغيل المستشار الذكي"
+                  },
+              onClick = {
+                onRequireAccount(
+                    if (!isSignedIn) {
+                      "يرجى تسجيل الدخول السريع واستكمال الموافقات لاستخدام المستشار القانوني الذكي."
+                    } else {
+                      "أكمل توثيق حسابك وإقرارات الخصوصية لتفعيل خدمة المستشار القانوني الذكي."
+                    }
+                )
+              },
+              icon = Icons.Filled.VerifiedUser,
+              testTagName = "ai_require_account_button",
+          )
+        }
+      }
+
+      item {
+        Text(
+            text = "نماذج استفسارات يغطيها المستشار الذكي:",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+      }
+
+      items(LegalContentCatalog.quickAiPrompts) { suggestion ->
+        GoldGlassCard(
+            onClick = {
+              onRequireAccount("سجّل دخولك ووثّق حسابك لبدء المحادثة حول: $suggestion")
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+                text = suggestion,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+      }
+
+      item { AboYoussefCopyrightCard() }
+    }
+  }
+}
+
+@Composable
+private fun AiHeaderRow() {
+  Row(verticalAlignment = Alignment.CenterVertically) {
+    LuxuryIconBadge(
+        icon = Icons.Filled.AutoAwesome,
+        size = 44.dp,
+        iconSize = 22.dp,
+    )
+    Spacer(modifier = Modifier.width(10.dp))
+    Column {
+      Text(
+          text = "المستشار القانوني الذكي",
+          style = MaterialTheme.typography.titleLarge,
+          color = MaterialTheme.colorScheme.onBackground,
+      )
+      Text(
+          text = "تصنيف أولي للقضايا وفق قوانين جمهورية مصر العربية",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+private fun AiDisclaimerCard() {
+  Surface(
+      shape = RoundedCornerShape(14.dp),
+      color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+      modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+          imageVector = Icons.Filled.Info,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(16.dp),
+      )
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(
+          text = stringResource(R.string.ai_disclaimer),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
     }
   }
 }

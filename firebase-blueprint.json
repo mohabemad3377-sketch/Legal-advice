@@ -2,132 +2,70 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated client profile and contact preferences for Counselor Maha Emad Ibrahim Legal Advisory.",
+      "description": "Authenticated client profile, legal verification consents, and saved signature for Counselor Maha Emad Ibrahim.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the user."
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Client display name."
-        },
-        "email": {
-          "type": "string",
-          "description": "Client email address."
-        },
-        "phone": {
-          "type": "string",
-          "description": "Optional Egyptian mobile number."
-        },
-        "preferredArea": {
-          "type": "string",
-          "description": "Preferred legal practice area."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when last updated (FieldValue.serverTimestamp())."
-        }
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "governorate": { "type": "string" },
+        "preferredArea": { "type": "string" },
+        "privacyConsentAccepted": { "type": "boolean" },
+        "esignatureConsentAccepted": { "type": "boolean" },
+        "accountVerified": { "type": "boolean" },
+        "defaultSignatureVector": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+      "required": [
+        "userId",
+        "displayName",
+        "privacyConsentAccepted",
+        "esignatureConsentAccepted",
+        "accountVerified",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "ConsultationBooking": {
       "title": "ConsultationBooking",
-      "description": "Paid legal consultation booking and payment confirmation record for Counselor Maha Emad Ibrahim.",
+      "description": "Tamper-evident paid legal consultation booking with electronic signature, SHA-256 document hash, and server timestamps.",
       "type": "object",
       "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the booking owner."
-        },
-        "clientName": {
-          "type": "string",
-          "description": "Full name of the client."
-        },
-        "clientEmail": {
-          "type": "string",
-          "description": "Client email address."
-        },
-        "clientPhone": {
-          "type": "string",
-          "description": "Egyptian contact phone number."
-        },
-        "packageId": {
-          "type": "string",
-          "description": "Identifier of the selected consultation package."
-        },
-        "packageTitle": {
-          "type": "string",
-          "description": "Arabic title of the selected consultation package."
-        },
-        "practiceArea": {
-          "type": "string",
-          "description": "Egyptian legal specialization area."
-        },
+        "userId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string" },
+        "clientPhone": { "type": "string" },
+        "packageId": { "type": "string" },
+        "packageTitle": { "type": "string" },
+        "practiceArea": { "type": "string" },
         "format": {
           "type": "string",
-          "enum": ["OFFICE", "VIDEO", "PHONE", "WRITTEN"],
-          "description": "Consultation delivery channel."
+          "enum": ["OFFICE", "VIDEO", "PHONE", "WRITTEN"]
         },
-        "preferredDate": {
-          "type": "string",
-          "description": "Preferred consultation date string."
-        },
-        "preferredSlot": {
-          "type": "string",
-          "description": "Preferred consultation time slot."
-        },
-        "caseSummary": {
-          "type": "string",
-          "description": "Brief summary of the legal matter."
-        },
-        "promoCode": {
-          "type": "string",
-          "description": "Optional marketing promo code applied."
-        },
-        "discountAmountEgp": {
-          "type": "integer",
-          "description": "Discount amount in Egyptian Pounds."
-        },
-        "finalPriceEgp": {
-          "type": "integer",
-          "description": "Net consultation price in Egyptian Pounds."
-        },
+        "preferredDate": { "type": "string" },
+        "preferredSlot": { "type": "string" },
+        "caseSummary": { "type": "string" },
+        "promoCode": { "type": "string" },
+        "discountAmountEgp": { "type": "integer" },
+        "finalPriceEgp": { "type": "integer" },
         "paymentMethod": {
           "type": "string",
-          "enum": ["INSTAPAY", "VODAFONE_CASH", "FAWRY", "CARD"],
-          "description": "Selected Egyptian payment method."
+          "enum": ["INSTAPAY", "VODAFONE_CASH", "FAWRY", "CARD"]
         },
-        "paymentReference": {
-          "type": "string",
-          "description": "Optional payment transfer reference number."
-        },
+        "paymentReference": { "type": "string" },
         "status": {
           "type": "string",
-          "enum": ["PENDING_PAYMENT", "UNDER_REVIEW", "CONFIRMED", "CANCELLED"],
-          "description": "Booking lifecycle status."
+          "enum": ["PENDING_PAYMENT", "UNDER_REVIEW", "CONFIRMED", "CANCELLED"]
         },
-        "clientNotes": {
-          "type": "string",
-          "description": "Optional follow-up notes from the client."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server update timestamp (FieldValue.serverTimestamp())."
-        }
+        "clientNotes": { "type": "string" },
+        "signerName": { "type": "string" },
+        "signatureVector": { "type": "string" },
+        "documentHash": { "type": "string" },
+        "signedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "userId",
@@ -144,19 +82,81 @@
         "finalPriceEgp",
         "paymentMethod",
         "status",
+        "signerName",
+        "signatureVector",
+        "documentHash",
+        "signedAt",
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MemberApplication": {
+      "title": "MemberApplication",
+      "description": "Internal member onboarding & verification request containing Egyptian National ID front/back photos for Developer Dashboard review and approval.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "nationalIdNumber": { "type": "string" },
+        "governorate": { "type": "string" },
+        "preferredService": { "type": "string" },
+        "idFrontBase64": { "type": "string" },
+        "idBackBase64": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING_REVIEW", "APPROVED", "REJECTED"]
+        },
+        "reviewerEmail": { "type": "string" },
+        "reviewNotes": { "type": "string" },
+        "documentHash": { "type": "string" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "phone",
+        "nationalIdNumber",
+        "governorate",
+        "preferredService",
+        "idFrontBase64",
+        "idBackBase64",
+        "status",
+        "documentHash",
+        "submittedAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Read-only developer administrator allowlist entry.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "role": { "type": "string" }
+      }
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Authenticated user profile document isolated by UID."
+      "description": "Authenticated user profile and legal consent checklist."
     },
     "/users/{userId}/bookings/{bookingId}": {
       "schema": { "$ref": "#/entities/ConsultationBooking" },
-      "description": "User-scoped paid legal consultation bookings and payment references."
+      "description": "User-scoped tamper-evident legal consultation bookings."
+    },
+    "/member_requests/{userId}": {
+      "schema": { "$ref": "#/entities/MemberApplication" },
+      "description": "Member verification requests with National ID photos reviewed in the Developer Dashboard."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Developer administrator role allowlist."
     }
   }
 }

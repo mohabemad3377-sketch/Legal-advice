@@ -25,9 +25,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -51,20 +54,46 @@ import com.example.data.model.ConsultationFormat
 import com.example.data.model.ConsultationPackage
 import com.example.data.model.LegalContentCatalog
 import com.example.data.model.PaymentMethod
+import com.example.print.LegalPrintHelper
+import com.example.print.PrintableLegalDocument
+import com.example.ui.components.AboYoussefCopyrightCard
+import com.example.ui.components.BilingualLanguageBadge
 import com.example.ui.components.GoldGlassCard
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.SectionTitleRow
+import com.example.ui.components.SignaturePadCanvas
+import com.example.ui.components.SignaturePreviewBox
 import com.example.viewmodel.BookingFormState
-import com.example.viewmodel.ConsultationsViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PackagesBookingScreen(
+    isSignedIn: Boolean,
+    isAccountVerified: Boolean,
     formState: BookingFormState,
-    viewModel: ConsultationsViewModel,
+    onSelectPackage: (ConsultationPackage) -> Unit,
+    onSelectPracticeArea: (String) -> Unit,
+    onSelectFormat: (ConsultationFormat) -> Unit,
+    onSelectDate: (String) -> Unit,
+    onSelectSlot: (String) -> Unit,
+    onUpdateClientName: (String) -> Unit,
+    onUpdateClientPhone: (String) -> Unit,
+    onUpdateCaseSummary: (String) -> Unit,
+    onUpdatePromoInput: (String) -> Unit,
+    onApplyPromoCode: () -> Unit,
+    onSelectPaymentMethod: (PaymentMethod) -> Unit,
+    onUpdatePaymentReference: (String) -> Unit,
+    onUpdateSignerName: (String) -> Unit,
+    onUpdateSignatureVector: (String) -> Unit,
+    onSubmitBooking: () -> Unit,
+    onClearConfirmation: () -> Unit,
+    onRequireAccount: (String) -> Unit,
     onViewBookings: () -> Unit,
+    onOpenPrintPreview: (PrintableLegalDocument) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+  val readyToSubmit = isSignedIn && isAccountVerified
+
   Box(
       modifier = modifier.fillMaxSize(),
       contentAlignment = Alignment.TopCenter,
@@ -77,11 +106,11 @@ fun PackagesBookingScreen(
       item {
         SectionTitleRow(
             title = "باقات الاستشارات المدفوعة",
-            subtitle = "اختر الباقة المناسبة ثم أكمل بيانات الحجز والسداد",
+            subtitle = "استكشف الباقات والأسعار، وأكمل التوقيع الإلكتروني لتوثيق حجزك",
         )
       }
 
-      // Confirmation Receipt Banner if created
+      // Confirmation Receipt Banner with Tamper-Evident Signature Seal
       if (!formState.createdBookingId.isNullOrBlank()) {
         item {
           GoldGlassCard(highlighted = true, modifier = Modifier.fillMaxWidth()) {
@@ -95,7 +124,7 @@ fun PackagesBookingScreen(
               Spacer(modifier = Modifier.width(10.dp))
               Column {
                 Text(
-                    text = "تم تسجيل حجز الاستشارة بنجاح",
+                    text = "تم تسجيل وتوقيع حجز الاستشارة بنجاح",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -113,7 +142,52 @@ fun PackagesBookingScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            if (formState.createdSignatureVector.isNotBlank() &&
+                !formState.createdBookingHash.isNullOrBlank()
+            ) {
+              Spacer(modifier = Modifier.height(12.dp))
+              SignaturePreviewBox(
+                  signerName = formState.signerName.ifBlank { formState.clientName },
+                  signatureVector = formState.createdSignatureVector,
+                  documentHash = formState.createdBookingHash,
+                  signedAt = null,
+              )
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
+            OutlinedButton(
+                onClick = {
+                  onOpenPrintPreview(
+                      LegalPrintHelper.fromCreatedReceipt(
+                          form = formState,
+                          bookingId = formState.createdBookingId,
+                          docHash = formState.createdBookingHash.orEmpty(),
+                      )
+                  )
+                },
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("print_preview_receipt_button"),
+                border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+              Icon(
+                  imageVector = Icons.Filled.Print,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.secondary,
+                  modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                  text = "معاينة السند قبل الطباعة الرقمية الملونة",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = MaterialTheme.colorScheme.secondary,
+              )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -121,7 +195,7 @@ fun PackagesBookingScreen(
               GoldPrimaryButton(
                   text = "عرض حجوزاتي",
                   onClick = {
-                    viewModel.clearBookingConfirmation()
+                    onClearConfirmation()
                     onViewBookings()
                   },
                   modifier = Modifier.weight(1f),
@@ -129,7 +203,7 @@ fun PackagesBookingScreen(
                   testTagName = "receipt_view_bookings_button",
               )
               OutlinedButton(
-                  onClick = { viewModel.clearBookingConfirmation() },
+                  onClick = onClearConfirmation,
                   modifier = Modifier.minimumInteractiveComponentSize(),
                   border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
               ) {
@@ -140,19 +214,19 @@ fun PackagesBookingScreen(
         }
       }
 
-      // Selectable Package Cards
+      // Selectable Package Cards (Always open for discovery)
       items(LegalContentCatalog.packages, key = { it.id }) { pkg ->
         PackageSelectableCard(
             pkg = pkg,
             selected = pkg.id == formState.selectedPackage.id,
-            onSelect = { viewModel.selectPackage(pkg) },
+            onSelect = { onSelectPackage(pkg) },
         )
       }
 
       // Guided Booking Form
       item {
         SectionTitleRow(
-            title = "تفاصيل حجز الاستشارة",
+            title = "تفاصيل حجز الاستشارة والتوقيع",
             subtitle = "الباقة المختارة: ${formState.selectedPackage.titleAr}",
         )
       }
@@ -174,7 +248,7 @@ fun PackagesBookingScreen(
               val selected = formState.practiceAreaTitle == area.titleAr
               FilterChip(
                   selected = selected,
-                  onClick = { viewModel.selectPracticeArea(area.titleAr) },
+                  onClick = { onSelectPracticeArea(area.titleAr) },
                   label = { Text(area.titleAr, style = MaterialTheme.typography.labelMedium) },
                   colors =
                       FilterChipDefaults.filterChipColors(
@@ -184,6 +258,15 @@ fun PackagesBookingScreen(
               )
             }
           }
+          LegalContentCatalog.practiceAreas
+              .firstOrNull { it.titleAr == formState.practiceAreaTitle }
+              ?.let { activeArea ->
+                Text(
+                    text = activeArea.titleEn,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+              }
 
           Spacer(modifier = Modifier.height(16.dp))
 
@@ -201,7 +284,7 @@ fun PackagesBookingScreen(
             ConsultationFormat.entries.forEach { fmt ->
               FilterChip(
                   selected = formState.format == fmt,
-                  onClick = { viewModel.selectFormat(fmt) },
+                  onClick = { onSelectFormat(fmt) },
                   label = { Text(fmt.labelAr, style = MaterialTheme.typography.labelMedium) },
                   colors =
                       FilterChipDefaults.filterChipColors(
@@ -242,7 +325,7 @@ fun PackagesBookingScreen(
             LegalContentCatalog.availableDates.forEach { date ->
               FilterChip(
                   selected = formState.preferredDate == date,
-                  onClick = { viewModel.selectDate(date) },
+                  onClick = { onSelectDate(date) },
                   label = { Text(date, style = MaterialTheme.typography.labelMedium) },
               )
             }
@@ -270,7 +353,7 @@ fun PackagesBookingScreen(
             LegalContentCatalog.availableSlots.forEach { slot ->
               FilterChip(
                   selected = formState.preferredSlot == slot,
-                  onClick = { viewModel.selectSlot(slot) },
+                  onClick = { onSelectSlot(slot) },
                   label = { Text(slot, style = MaterialTheme.typography.labelMedium) },
               )
             }
@@ -295,7 +378,7 @@ fun PackagesBookingScreen(
 
           OutlinedTextField(
               value = formState.clientName,
-              onValueChange = viewModel::updateClientName,
+              onValueChange = onUpdateClientName,
               label = { Text("الاسم الكامل") },
               singleLine = true,
               colors = fieldColors,
@@ -304,7 +387,7 @@ fun PackagesBookingScreen(
           Spacer(modifier = Modifier.height(10.dp))
           OutlinedTextField(
               value = formState.clientPhone,
-              onValueChange = viewModel::updateClientPhone,
+              onValueChange = onUpdateClientPhone,
               label = { Text("رقم الهاتف / الواتساب (مصر)") },
               placeholder = { Text("مثال: 01012345678") },
               singleLine = true,
@@ -315,7 +398,7 @@ fun PackagesBookingScreen(
           Spacer(modifier = Modifier.height(10.dp))
           OutlinedTextField(
               value = formState.caseSummary,
-              onValueChange = viewModel::updateCaseSummary,
+              onValueChange = onUpdateCaseSummary,
               label = { Text("ملخص موجز للاستشارة أو القضية") },
               placeholder = { Text("اكتب تفاصيل مختصرة لمساعدة المستشارة على التحضير...") },
               minLines = 3,
@@ -340,7 +423,7 @@ fun PackagesBookingScreen(
           ) {
             OutlinedTextField(
                 value = formState.promoCodeInput,
-                onValueChange = viewModel::updatePromoInput,
+                onValueChange = onUpdatePromoInput,
                 label = { Text("كود الخصم (مثل MAHA10)") },
                 singleLine = true,
                 leadingIcon = {
@@ -354,7 +437,7 @@ fun PackagesBookingScreen(
                 modifier = Modifier.weight(1f).testTag("promo_code_input"),
             )
             OutlinedButton(
-                onClick = viewModel::applyPromoCode,
+                onClick = onApplyPromoCode,
                 modifier = Modifier.minimumInteractiveComponentSize().testTag("apply_promo_button"),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             ) {
@@ -378,7 +461,6 @@ fun PackagesBookingScreen(
 
           Spacer(modifier = Modifier.height(12.dp))
 
-          // Payment Methods
           Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = Icons.Filled.Payments,
@@ -401,7 +483,7 @@ fun PackagesBookingScreen(
             PaymentMethod.entries.forEach { method ->
               FilterChip(
                   selected = formState.paymentMethod == method,
-                  onClick = { viewModel.selectPaymentMethod(method) },
+                  onClick = { onSelectPaymentMethod(method) },
                   label = { Text(method.labelAr, style = MaterialTheme.typography.labelMedium) },
               )
             }
@@ -414,7 +496,7 @@ fun PackagesBookingScreen(
           Spacer(modifier = Modifier.height(10.dp))
           OutlinedTextField(
               value = formState.paymentReference,
-              onValueChange = viewModel::updatePaymentReference,
+              onValueChange = onUpdatePaymentReference,
               label = { Text("رقم مرجع التحويل (اختياري الآن)") },
               placeholder = { Text("يمكنك إضافته لاحقاً من شاشة حجوزاتي") },
               singleLine = true,
@@ -423,6 +505,38 @@ fun PackagesBookingScreen(
           )
 
           Spacer(modifier = Modifier.height(16.dp))
+          HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+          Spacer(modifier = Modifier.height(14.dp))
+
+          // 6. Tamper-Proof E-Signature & Server Timestamp Lock
+          Text(
+              text = "6. التوقيع الإلكتروني والختم الزمني غير القابل للتعديل",
+              style = MaterialTheme.typography.titleMedium,
+              color = MaterialTheme.colorScheme.primary,
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+
+          OutlinedTextField(
+              value = formState.signerName,
+              onValueChange = onUpdateSignerName,
+              label = { Text("اسم الموقّع القانوني") },
+              singleLine = true,
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth().testTag("booking_signer_input"),
+          )
+
+          Spacer(modifier = Modifier.height(10.dp))
+
+          SignaturePadCanvas(
+              signatureVector = formState.signatureVector,
+              onSignatureChanged = onUpdateSignatureVector,
+              title = "توقيعك الإلكتروني لاعتماد المستند",
+              subtitle =
+                  "يُختم التوقيع تلقائياً بالوقت والتاريخ الفعلي من الخادم وبصمة SHA-256 لمنع التلاعب.",
+              testTagPrefix = "booking_signature",
+          )
+
+          Spacer(modifier = Modifier.height(14.dp))
           HorizontalDivider(color = MaterialTheme.colorScheme.outline)
           Spacer(modifier = Modifier.height(12.dp))
 
@@ -471,6 +585,39 @@ fun PackagesBookingScreen(
             )
           }
 
+          if (!readyToSubmit) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                  modifier = Modifier.padding(12.dp),
+                  verticalAlignment = Alignment.Top,
+              ) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 2.dp).size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text =
+                        if (!isSignedIn) {
+                          "لاختبار الخدمة وتوثيق حجزك بتوقيعك الإلكتروني ووقت الخادم الفعلي، سيتم نقلك إلى صفحة حسابي لتسجيل الدخول واستكمال الموافقات اللازمة."
+                        } else {
+                          "حسابك متصل الآن — يلزم استكمال الموافقة على سياسة الخصوصية والتوقيع الإلكتروني في صفحة حسابي قبل اعتماد الحجز."
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+              }
+            }
+          }
+
           if (!formState.errorMessage.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(12.dp))
             Surface(
@@ -496,17 +643,40 @@ fun PackagesBookingScreen(
             ) {
               CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
-          } else {
+          } else if (readyToSubmit) {
             GoldPrimaryButton(
-                text = "تأكيد وحجز الاستشارة الآن",
-                onClick = viewModel::submitBooking,
+                text = "اعتماد التوقيع وحجز الاستشارة الآن",
+                onClick = onSubmitBooking,
                 modifier = Modifier.fillMaxWidth(),
                 icon = Icons.Filled.CheckCircle,
                 testTagName = "submit_booking_button",
             )
+          } else {
+            GoldPrimaryButton(
+                text =
+                    if (!isSignedIn) {
+                      "الانتقال لحسابي لإتمام الدخول والتوثيق"
+                    } else {
+                      "استكمال إجراءات التوثيق قبل الحجز"
+                    },
+                onClick = {
+                  onRequireAccount(
+                      if (!isSignedIn) {
+                        "يلزم تسجيل الدخول السريع واستكمال الموافقات قبل إرسال حجز الاستشارة."
+                      } else {
+                        "أكمل بياناتك والموافقة على الخصوصية والتوقيع الإلكتروني ثم عُد لإتمام الحجز."
+                      }
+                  )
+                },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Filled.VerifiedUser,
+                testTagName = "booking_require_account_button",
+            )
           }
         }
       }
+
+      item { AboYoussefCopyrightCard() }
 
       item { Spacer(modifier = Modifier.height(16.dp)) }
     }
@@ -530,40 +700,46 @@ private fun PackageSelectableCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
       Column(modifier = Modifier.weight(1f)) {
-        if (!pkg.badgeAr.isNullOrBlank()) {
-          Surface(
-              shape = RoundedCornerShape(50),
-              color =
-                  if (selected) {
-                    MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.primaryContainer
-                  },
-          ) {
-            Text(
-                text = pkg.badgeAr,
-                style = MaterialTheme.typography.labelSmall,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (!pkg.badgeAr.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(50),
                 color =
                     if (selected) {
-                      MaterialTheme.colorScheme.onPrimary
-                    } else {
                       MaterialTheme.colorScheme.primary
+                    } else {
+                      MaterialTheme.colorScheme.primaryContainer
                     },
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            )
+            ) {
+              Text(
+                  text = pkg.badgeAr,
+                  style = MaterialTheme.typography.labelSmall,
+                  color =
+                      if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
+                      } else {
+                        MaterialTheme.colorScheme.primary
+                      },
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+              )
+            }
           }
-          Spacer(modifier = Modifier.height(6.dp))
+          BilingualLanguageBadge()
         }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = pkg.titleAr,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = pkg.durationAr,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = "${pkg.titleEn} • ${pkg.durationAr} (${pkg.durationEn})",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
         )
       }
 
@@ -576,8 +752,8 @@ private fun PackageSelectableCard(
         )
         if (selected) {
           Text(
-              text = "مختارة",
-              style = MaterialTheme.typography.labelMedium,
+              text = "مختارة • Selected",
+              style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.secondary,
           )
         }
@@ -590,14 +766,25 @@ private fun PackageSelectableCard(
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text(
+        text = pkg.summaryEn,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+    )
     Spacer(modifier = Modifier.height(8.dp))
-    pkg.featuresAr.forEach { feature ->
-      Text(
-          text = "• $feature",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.padding(vertical = 2.dp),
-      )
+    pkg.features.forEach { feature ->
+      Column(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text(
+            text = "• ${feature.titleAr}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = "  ${feature.titleEn}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.tertiary,
+        )
+      }
     }
   }
 }

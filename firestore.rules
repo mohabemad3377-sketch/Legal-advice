@@ -16,6 +16,14 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'mohab.emad6677@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -33,7 +41,12 @@ service cloud.firestore {
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
              (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
              (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
-             (!('preferredArea' in data) || (data.preferredArea is string && data.preferredArea.size() <= 100));
+             (!('governorate' in data) || (data.governorate is string && data.governorate.size() <= 60)) &&
+             (!('preferredArea' in data) || (data.preferredArea is string && data.preferredArea.size() <= 100)) &&
+             data.privacyConsentAccepted is bool &&
+             data.esignatureConsentAccepted is bool &&
+             data.accountVerified is bool &&
+             (!('defaultSignatureVector' in data) || (data.defaultSignatureVector is string && data.defaultSignatureVector.size() <= 4000));
     }
 
     function isValidConsultationBooking(data, userId) {
@@ -54,33 +67,126 @@ service cloud.firestore {
              data.paymentMethod in ['INSTAPAY', 'VODAFONE_CASH', 'FAWRY', 'CARD'] &&
              (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() >= 2 && data.paymentReference.size() <= 80)) &&
              data.status in ['PENDING_PAYMENT', 'UNDER_REVIEW', 'CONFIRMED', 'CANCELLED'] &&
-             (!('clientNotes' in data) || (data.clientNotes is string && data.clientNotes.size() <= 500));
+             (!('clientNotes' in data) || (data.clientNotes is string && data.clientNotes.size() <= 500)) &&
+             data.signerName is string && data.signerName.size() >= 2 && data.signerName.size() <= 100 &&
+             data.signatureVector is string && data.signatureVector.size() >= 10 && data.signatureVector.size() <= 4000 &&
+             data.documentHash is string && data.documentHash.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidMemberApplication(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 20 &&
+             data.nationalIdNumber is string && data.nationalIdNumber.matches('^[0-9]{14}$') &&
+             data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 60 &&
+             data.preferredService is string && data.preferredService.size() >= 2 && data.preferredService.size() <= 120 &&
+             data.idFrontBase64 is string && data.idFrontBase64.size() >= 100 && data.idFrontBase64.size() <= 260000 &&
+             data.idBackBase64 is string && data.idBackBase64.size() >= 100 && data.idBackBase64.size() <= 260000 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.status in ['PENDING_REVIEW', 'APPROVED', 'REJECTED'] &&
+             (!('reviewerEmail' in data) || (data.reviewerEmail is string && data.reviewerEmail.size() <= 150)) &&
+             (!('reviewNotes' in data) || (data.reviewNotes is string && data.reviewNotes.size() <= 500)) &&
+             data.documentHash is string && data.documentHash.matches('^[a-f0-9]{64}$');
+    }
+
+    // --- Developer Admin Allowlist (Read-Only Self-Check) ---
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Member Onboarding Requests (PII + National ID Photos) ---
+    match /member_requests/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'phone', 'nationalIdNumber',
+                         'governorate', 'preferredService', 'idFrontBase64', 'idBackBase64',
+                         'status', 'documentHash', 'submittedAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'phone', 'nationalIdNumber',
+                         'governorate', 'preferredService', 'idFrontBase64', 'idBackBase64',
+                         'notes', 'status', 'documentHash', 'submittedAt', 'updatedAt'
+                       ]) &&
+                       incoming().status == 'PENDING_REVIEW' &&
+                       incoming().submittedAt is timestamp && incoming().submittedAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidMemberApplication(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidMemberApplication(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().submittedAt == existing().submittedAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Tier 1: Verified Developer/Admin approves or rejects the membership application
+                         (isAdmin() &&
+                          incoming().status in ['APPROVED', 'REJECTED', 'PENDING_REVIEW'] &&
+                          incoming().reviewedAt is timestamp && incoming().reviewedAt <= request.time &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'reviewerEmail', 'reviewNotes', 'reviewedAt', 'updatedAt'
+                          ])) ||
+                         // Tier 2: Applicant resubmits after rejection (cannot self-approve or forge reviewer fields)
+                         (isOwner(userId) &&
+                          existing().status == 'REJECTED' &&
+                          incoming().status == 'PENDING_REVIEW' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'fullName', 'phone', 'nationalIdNumber', 'governorate', 'preferredService',
+                            'idFrontBase64', 'idBackBase64', 'notes', 'status', 'documentHash', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId);
     }
 
     // --- User Profile Document ---
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidId(userId);
-      allow list: if isOwner(userId);
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isOwner(userId) || isAdmin();
 
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
-                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'preferredArea', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'privacyConsentAccepted',
+                         'esignatureConsentAccepted', 'accountVerified', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'phone', 'governorate', 'preferredArea',
+                         'privacyConsentAccepted', 'esignatureConsentAccepted', 'accountVerified',
+                         'defaultSignatureVector', 'createdAt', 'updatedAt'
+                       ]) &&
                        incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                        isValidUserProfile(incoming(), userId);
 
-      allow update: if isOwner(userId) &&
+      allow update: if isSignedIn() &&
                        isValidId(userId) &&
                        isValidUserProfile(incoming(), userId) &&
                        incoming().userId == existing().userId &&
                        incoming().createdAt == existing().createdAt &&
                        incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'preferredArea', 'updatedAt']);
+                       (
+                         (isOwner(userId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'displayName', 'email', 'phone', 'governorate', 'preferredArea',
+                            'privacyConsentAccepted', 'esignatureConsentAccepted', 'accountVerified',
+                            'defaultSignatureVector', 'updatedAt'
+                          ])) ||
+                         (isAdmin() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'accountVerified', 'updatedAt'
+                          ]))
+                       );
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
-      // --- Paid Consultation Bookings Subcollection ---
+      // --- Tamper-Evident Paid Consultation Bookings Subcollection ---
       match /bookings/{bookingId} {
         allow get: if isOwner(userId) && isValidId(bookingId);
         allow list: if isOwner(userId);
@@ -91,16 +197,20 @@ service cloud.firestore {
                            'userId', 'clientName', 'clientPhone', 'packageId',
                            'packageTitle', 'practiceArea', 'format', 'preferredDate',
                            'preferredSlot', 'caseSummary', 'discountAmountEgp',
-                           'finalPriceEgp', 'paymentMethod', 'status', 'createdAt', 'updatedAt'
+                           'finalPriceEgp', 'paymentMethod', 'status',
+                           'signerName', 'signatureVector', 'documentHash', 'signedAt',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
                            'userId', 'clientName', 'clientEmail', 'clientPhone', 'packageId',
                            'packageTitle', 'practiceArea', 'format', 'preferredDate',
                            'preferredSlot', 'caseSummary', 'promoCode', 'discountAmountEgp',
                            'finalPriceEgp', 'paymentMethod', 'paymentReference', 'status',
-                           'clientNotes', 'createdAt', 'updatedAt'
+                           'clientNotes', 'signerName', 'signatureVector', 'documentHash', 'signedAt',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          incoming().status in ['PENDING_PAYMENT', 'UNDER_REVIEW'] &&
+                         incoming().signedAt is timestamp && incoming().signedAt <= request.time &&
                          incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          isValidConsultationBooking(incoming(), userId);
@@ -110,6 +220,10 @@ service cloud.firestore {
                          isValidConsultationBooking(incoming(), userId) &&
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
+                         incoming().signedAt == existing().signedAt &&
+                         incoming().signerName == existing().signerName &&
+                         incoming().signatureVector == existing().signatureVector &&
+                         incoming().documentHash == existing().documentHash &&
                          incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
                          existing().status != 'CANCELLED' &&
                          existing().status != 'CONFIRMED' &&
